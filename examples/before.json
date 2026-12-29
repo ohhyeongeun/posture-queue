@@ -1,0 +1,3 @@
+{"iam":[{"id":"ops-01","admin":true,"mfa":false,"sso":false}],
+ "devices":[{"id":"mac-04","edr":false,"patch_age_days":51}],
+ "Findings":[{"ProductArn":"demo/product","Id":"alert-17","Severity":{"Label":"HIGH"}}]}

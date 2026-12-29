@@ -1,0 +1,7 @@
+__pycache__/
+*.json
+*.html
+!examples/before.json
+!examples/after.json
+!examples/report.html
+.env
