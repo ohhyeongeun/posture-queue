@@ -1,15 +1,42 @@
-<!doctype html><html lang="ko"><meta charset="utf-8">
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Posture Queue</title><style>
-body{background:#f4f6fa;color:#142740;font:15px/1.6 system-ui;margin:5% auto;width:92%;max-width:1180px}
-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}
-div,section{background:white;border:1px solid #dde4ee;border-radius:12px;overflow:auto}
-div{padding:18px;color:#486078}strong{display:block;font-size:34px;color:#143950}
-h2{margin-top:36px}table{width:100%;min-width:840px;border-collapse:collapse;text-align:left}
-td,th{padding:14px;border-bottom:1px solid #eff1f5;overflow-wrap:anywhere;max-width:250px}
-th{background:#163354;color:white;white-space:nowrap}b{color:#086960}.p0{color:#bc243b}.p1{color:#ab5300}
-</style><body><header>POSTURE QUEUE　 /　 SECURITY OPERATIONS</header>
-<h1>보안 조치 우선순위</h1><p>계정 1개　 단말 1대　 AWS 입력 1건</p>
-<main><div>현재 항목<strong>2</strong></div><div>P0 · 최우선<strong>0</strong></div><div>신규<strong>1</strong></div><div>미관측<strong>4</strong></div></main><h2>담당 팀별 검토 항목</h2><section><table><tr><th>순위<th>변화<th>영역<th>대상 / 제품 ARN<th>규칙 / 경보 ID<th>담당<th>검토 절차</tr><tr><td><b class="p1">P1</b></td><td>신규</td><td>AWS</td><td>demo/product</td><td>alert-18</td><td>SRE</td><td>Security Hub에서 경보 근거와 영향 리소스 확인</td></tr><tr><td><b class="p2">P2</b></td><td>지속</td><td>IAM</td><td>ops-01</td><td>SSO</td><td>Identity</td><td>통합 인증 전환 대상 확인</td></tr></table></section>
-<h2>이번 점검에서 사라진 항목</h2><p>수집 누락과 실제 조치 여부를 확인하세요. 아래는 이전 점검 기록입니다.</p>
-<section><table><tr><th>순위<th>변화<th>영역<th>대상 / 제품 ARN<th>규칙 / 경보 ID<th>담당<th>검토 절차</tr><tr><td><b class="p1">P1</b></td><td>미관측</td><td>AWS</td><td>demo/product</td><td>alert-17</td><td>SRE</td><td>Security Hub에서 경보 근거와 영향 리소스 확인</td></tr><tr><td><b class="p1">P1</b></td><td>미관측</td><td>DEVICE</td><td>mac-04</td><td>EDR</td><td>IT</td><td>EDR 센서 상태와 마지막 통신 확인</td></tr><tr><td><b class="p2">P2</b></td><td>미관측</td><td>DEVICE</td><td>mac-04</td><td>PATCH</td><td>IT</td><td>패치 후 51일 경과 · 업데이트 검토</td></tr><tr><td><b class="p0">P0</b></td><td>미관측</td><td>IAM</td><td>ops-01</td><td>MFA</td><td>Identity</td><td>MFA 등록 및 로그인 검증</td></tr></table></section></body></html>
+<title>Posture Queue · 보안 조치 우선순위</title><style>
+*{box-sizing:border-box}body{background:#f3f6f9;color:#132a42;font:15px/1.55 system-ui;margin:3% auto;width:94%;max-width:1220px}
+header{font-weight:750;letter-spacing:.12em;color:#107365}p,small,summary{color:#486078}
+h1{margin-bottom:0}p{margin:6px 0 16px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+article,section,input,select{background:white;border:1px solid #dbe4ee;border-radius:10px;overflow:auto}
+article{padding:16px;color:#486078}article strong{display:block;font-size:32px;color:#143950}
+article:nth-child(2) strong,.p0{color:#b2213c}h2{margin:28px 0 8px}table{width:100%;min-width:820px;border-collapse:collapse;text-align:left}
+td,th{padding:14px;border-bottom:1px solid #e9eef5;overflow-wrap:anywhere;vertical-align:top}
+td:nth-child(4){width:42%}td:last-child{width:25%}small{display:block}th{background:#163354;color:white;white-space:nowrap}
+b{color:#086960;border:1px solid;border-radius:5px;padding:2px 5px}.p1{color:#a14b00}summary{cursor:pointer}
+details,.resources{font:13px/1.5 monospace;margin-top:6px}nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
+input,select{font:inherit;padding:8px;color:inherit}input{flex:1;min-width:140px}output{padding:0 8px}
+@media print{nav{display:none}section{overflow:visible}table{min-width:0;font-size:10px}td,th{padding:5px}tr{break-inside:avoid}}
+</style></head><body>
+<header>POSTURE QUEUE　 /　 SECURITY OPERATIONS</header>
+<h1>보안 조치 우선순위</h1><p>AWS 123456789012 · ap-northeast-2, us-east-1 · 2026-01-03T03:00:00+00:00 / 이전 2026-01-02T03:00:00+00:00</p><main><article>현재 항목<strong>4</strong></article><article>P0 · 최우선<strong>1</strong></article><article>신규<strong>1</strong></article><article>미관측<strong>2</strong></article></main><p>IAM 콘솔 사용자 2　단말 1　AWS 경보 입력 2</p>
+<h2>현재 검토 항목</h2>
+<nav><input id="q" type="search" aria-label="검색" placeholder="리소스, 이름, 경보 ID 검색">
+<select id="rank" aria-label="우선순위"><option value="">전체 순위</option><option value="0">P0</option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option></select>
+<select id="team" aria-label="팀"><option value="">전체 팀</option><option>SRE</option><option>Identity</option><option>IT</option></select>
+<output id="count">4 / 4</output></nav>
+<section><table id="queue"><thead><tr><th>순위</th><th>변화</th><th>영역</th><th>대상 및 근거</th><th>담당</th><th>검토 절차</th></tr></thead><tbody><tr data-rank="0" data-team="SRE"><td><b class="p0">P0</b></td><td>지속<small>P1 → P0</small></td><td>AWS</td><td><strong>Review public access settings</strong><small>ap-northeast-2 · 123456789012 · CRITICAL</small><details><summary>경보 상세</summary>demo/001<br>arn:aws:securityhub:ap-northeast-2::product/aws/securityhub<br>2026-01-01T00:00:00+00:00</details><div class="resources">arn:aws:s3:::example-audit-store</div></td><td>SRE</td><td>Security Hub에서 경보 근거와 영향 리소스 확인</td></tr><tr data-rank="1" data-team="Identity"><td><b class="p1">P1</b></td><td>지속</td><td>IAM</td><td><strong>demo-ops</strong><small>MFA</small></td><td>Identity</td><td>MFA 등록 및 로그인 검증</td></tr><tr data-rank="2" data-team="SRE"><td><b class="p2">P2</b></td><td>신규</td><td>AWS</td><td><strong>Review log retention policy</strong><small>us-east-1 · 123456789012 · MEDIUM</small><details><summary>경보 상세</summary>demo/002<br>arn:aws:securityhub:us-east-1::product/aws/securityhub<br>2026-01-01T00:00:00+00:00</details><div class="resources">arn:aws:logs:us-east-1:123456789012:log-group:demo</div></td><td>SRE</td><td>Security Hub에서 경보 근거와 영향 리소스 확인</td></tr><tr data-rank="2" data-team="IT"><td><b class="p2">P2</b></td><td>지속</td><td>DEVICE</td><td><strong>laptop-04</strong><small>PATCH</small></td><td>IT</td><td>패치 후 45일 경과 · 업데이트 검토</td></tr></tbody></table></section>
+<h2>이번에 관측되지 않은 항목</h2><p>이전 기록입니다. 수집 누락과 실제 조치 여부를 확인하세요.</p><section><table><thead><tr><th>순위</th><th>변화</th><th>영역</th><th>대상 및 근거</th><th>담당</th><th>검토 절차</th></tr></thead><tbody><tr data-rank="1" data-team="IT"><td><b class="p1">P1</b></td><td>미관측</td><td>DEVICE</td><td><strong>laptop-04</strong><small>EDR</small></td><td>IT</td><td>EDR 센서 상태와 마지막 통신 확인</td></tr><tr data-rank="1" data-team="Identity"><td><b class="p1">P1</b></td><td>미관측</td><td>IAM</td><td><strong>demo-dev</strong><small>MFA</small></td><td>Identity</td><td>MFA 등록 및 로그인 검증</td></tr></tbody></table></section>
+<script>
+const rows=Array.from(document.querySelectorAll('#queue tbody tr'));
+const byId=id=>document.getElementById(id);
+function filter(){
+  const q=byId('q').value.toLowerCase().trim(), rank=byId('rank').value, team=byId('team').value;
+  let visible=0;
+  rows.forEach(row=>{
+    row.hidden=Boolean((rank && row.dataset.rank!==rank) || (team && row.dataset.team!==team)
+       || !row.textContent.toLowerCase().includes(q));
+    if(!row.hidden) visible++;
+  });
+  byId('count').textContent=visible+' / '+rows.length;
+}
+document.querySelector('nav').addEventListener('input', filter);
+</script></body></html>

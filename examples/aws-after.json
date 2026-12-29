@@ -1,0 +1,68 @@
+{
+  "aws": {
+    "scope": {
+      "schema": 1,
+      "account": "123456789012",
+      "regions": [
+        "ap-northeast-2",
+        "us-east-1"
+      ],
+      "devices": true,
+      "service": "both"
+    },
+    "collected_at": "2026-01-03T03:00:00+00:00"
+  },
+  "Findings": [
+    {
+      "AwsAccountId": "123456789012",
+      "Region": "ap-northeast-2",
+      "Id": "demo/001",
+      "ProductArn": "arn:aws:securityhub:ap-northeast-2::product/aws/securityhub",
+      "Title": "Review public access settings",
+      "UpdatedAt": "2026-01-01T00:00:00+00:00",
+      "Severity": {
+        "Label": "CRITICAL"
+      },
+      "Resources": [
+        {
+          "Id": "arn:aws:s3:::example-audit-store"
+        }
+      ]
+    },
+    {
+      "AwsAccountId": "123456789012",
+      "Region": "us-east-1",
+      "Id": "demo/002",
+      "ProductArn": "arn:aws:securityhub:us-east-1::product/aws/securityhub",
+      "Title": "Review log retention policy",
+      "UpdatedAt": "2026-01-01T00:00:00+00:00",
+      "Severity": {
+        "Label": "MEDIUM"
+      },
+      "Resources": [
+        {
+          "Id": "arn:aws:logs:us-east-1:123456789012:log-group:demo"
+        }
+      ]
+    }
+  ],
+  "iam": [
+    {
+      "id": "demo-ops",
+      "user_id": "EXAMPLEUSER00001",
+      "mfa": false
+    },
+    {
+      "id": "demo-dev",
+      "user_id": "EXAMPLEUSER00002",
+      "mfa": true
+    }
+  ],
+  "devices": [
+    {
+      "id": "laptop-04",
+      "edr": true,
+      "patch_age_days": 45
+    }
+  ]
+}

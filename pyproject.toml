@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "posture-queue"
+version = "0.2.0"
+description = "Read-only AWS Security Hub CSPM and IAM triage with offline snapshot comparisons"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = []
+
+[project.optional-dependencies]
+aws = ["boto3>=1.38,<2"]
+
+[project.scripts]
+posture-queue = "posture_queue.cli:main"
+
+[project.urls]
+Repository = "https://github.com/ohhyeongeun/posture-queue"
+
+[tool.setuptools]
+packages = ["posture_queue"]
+
+[tool.ruff]
+line-length = 100

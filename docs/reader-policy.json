@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadFindings",
+      "Effect": "Allow",
+      "Action": "securityhub:GetFindings",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": ["ap-northeast-2"]}}
+    },
+    {
+      "Sid": "EnumerateIAMUsers",
+      "Effect": "Allow",
+      "Action": "iam:ListUsers",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadConsoleMFA",
+      "Effect": "Allow",
+      "Action": ["iam:GetLoginProfile", "iam:ListMFADevices"],
+      "Resource": "arn:aws:iam::123456789012:user/*"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "aws": {
+    "scope": {
+      "schema": 1,
+      "account": "123456789012",
+      "regions": [
+        "ap-northeast-2",
+        "us-east-1"
+      ],
+      "devices": true,
+      "service": "both"
+    },
+    "collected_at": "2026-01-02T03:00:00+00:00"
+  },
+  "Findings": [
+    {
+      "AwsAccountId": "123456789012",
+      "Region": "ap-northeast-2",
+      "Id": "demo/001",
+      "ProductArn": "arn:aws:securityhub:ap-northeast-2::product/aws/securityhub",
+      "Title": "Review public access settings",
+      "UpdatedAt": "2026-01-01T00:00:00+00:00",
+      "Severity": {
+        "Label": "HIGH"
+      },
+      "Resources": [
+        {
+          "Id": "arn:aws:s3:::example-audit-store"
+        }
+      ]
+    }
+  ],
+  "iam": [
+    {
+      "id": "demo-ops",
+      "user_id": "EXAMPLEUSER00001",
+      "mfa": false
+    },
+    {
+      "id": "demo-dev",
+      "user_id": "EXAMPLEUSER00002",
+      "mfa": false
+    }
+  ],
+  "devices": [
+    {
+      "id": "laptop-04",
+      "edr": false,
+      "patch_age_days": 44
+    }
+  ]
+}

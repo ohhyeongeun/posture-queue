@@ -36,21 +36,24 @@ class Checks(unittest.TestCase):
 
     def test_escape(self):
         self.a["iam"][0]["id"] = "<script>"
-        self.assertNotIn("<script>", render(compare(self.a)))
+        self.assertIn("&lt;script&gt;", render(compare(self.a)))
 
     def test_merge(self):
-        self.a["Findings"].append(dict(self.a["Findings"][0], Severity={"Label":"CRITICAL"}))
+        self.a["Findings"].append(dict(self.a["Findings"][0], Severity={"Label": "CRITICAL"}))
         rows = compare(self.a)["queue"]
         self.assertEqual(len(rows), 5)
         self.assertEqual(rows[0]["source"], "AWS")
         self.assertEqual(rows[0]["priority"], 0)
 
     def test_closed(self):
-        self.b["Findings"][0]["Workflow"] = {"Status":"RESOLVED"}
+        self.b["Findings"][0]["Workflow"] = {"Status": "RESOLVED"}
         self.assertEqual(len(compare(self.b)["queue"]), 1)
 
     def test_gate(self):
         for limit in (0, 1):
-            result = subprocess.run([sys.executable, "posture.py", "examples/after.json",
-                                     "--fail-on", str(limit)], capture_output=True)
+            result = subprocess.run(
+                [sys.executable, "posture.py", "examples/after.json", "--fail-on", str(limit)],
+                capture_output=True,
+                check=False,
+            )
             self.assertEqual(result.returncode, limit)
