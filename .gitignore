@@ -19,3 +19,6 @@ reports/
 *.tmp
 !examples/aws-before.json
 !examples/aws-after.json
+!examples/endpoint-before.json
+!examples/endpoint-after.json
+!examples/endpoint-report.html

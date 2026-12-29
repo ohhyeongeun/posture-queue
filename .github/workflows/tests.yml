@@ -22,10 +22,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Offline mode without boto3
         run: python -S posture.py examples/after.json --previous examples/before.json --html offline.html
-      - name: Install the AWS extra
-        run: python -m pip install ".[aws]"
+      - name: Install both collector extras
+        run: python -m pip install ".[aws,endpoint]"
       - name: Test SDK calls using synthetic data
         run: python -m unittest -v
       - name: Exercise installed CLI outside the checkout
         working-directory: examples
         run: posture-queue aws-after.json --previous aws-before.json --html check.html --json-out check.json
+      - name: Replay Intune and Defender snapshots without cloud dependencies
+        run: python -S posture.py examples/endpoint-after.json --previous examples/endpoint-before.json --html endpoint.html

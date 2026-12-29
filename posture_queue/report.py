@@ -23,6 +23,12 @@ def table(rows, current=False):
                 issue += f'<div class="resources">{resources}</div>'
         else:
             issue = f"<strong>{asset}</strong><small>{rule}</small>"
+        if "device_id" in r:
+            issue += f"<small>{escape(r['platform'])} · {escape(r['device_id'])}</small>"
+            if r.get("last_seen"):
+                issue += f"<small>마지막 보고 · {escape(r['last_seen'])}</small>"
+            if r["linked"]:
+                issue += f"<small>Entra 연결 · {escape(r['entra_id'])}</small>"
         status = r.get("status", "미관측")
         if "previous_priority" in r:
             status += f"<small>P{r['previous_priority']} → P{p}</small>"
@@ -66,6 +72,21 @@ def render(report):
             ("Findings", "AWS 경보 입력"),
         )
     )
+    if "endpoint" in report:
+        ep = report["endpoint"]
+        info = ep["counts"]
+        prefix = context + " / " if "aws" in report else ""
+        context = prefix + f"Entra {ep['scope']['tenant']} · {ep['collected_at']}"
+        if "previous_at" in ep:
+            context += " / 이전 " + ep["previous_at"]
+        inventory = inventory.replace("단말 ", "단말 그룹 ")
+        for key, name in (
+            ("intune", "Intune"),
+            ("defender", "Defender"),
+            ("matched", "일대일 연결"),
+        ):
+            if info[key] is not None:
+                inventory += f"　{name} {info[key]}"
     missing = (
         (
             "<h2>이번에 관측되지 않은 항목</h2><p>이전 기록입니다. 수집 누락과 실제 조치 여부를 확인하세요.</p>"

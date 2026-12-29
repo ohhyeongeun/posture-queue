@@ -1,10 +1,10 @@
 # Posture Queue
 
-[![tests](https://github.com/ohhyeongeun/posture-queue/actions/workflows/tests.yml/badge.svg)](https://github.com/ohhyeongeun/posture-queue/actions/workflows/tests.yml) · MIT · Python 3.10+ · [한국어 운영 가이드](docs/aws.md)
+[![tests](https://github.com/ohhyeongeun/posture-queue/actions/workflows/tests.yml/badge.svg)](https://github.com/ohhyeongeun/posture-queue/actions/workflows/tests.yml) · MIT · Python 3.10+ · [Intune·Defender 운영 가이드](docs/endpoints.md) · [AWS 운영 가이드](docs/aws.md)
 
-**AWS Security Hub CSPM 경보, IAM 콘솔 사용자 MFA 등록 여부, 단말 점검표를 한 번에 검토합니다.** 조치 순서를 정하고 이전 점검과 비교해 신규·지속·미관측 항목과 우선순위 변화를 표시합니다. AWS 설정은 변경하지 않습니다.
+**Microsoft Intune과 Defender for Endpoint에서 단말 상태를 자동 수집하고 AWS Security Hub CSPM 경보, IAM 콘솔 MFA와 함께 검토합니다.** 조치 순서를 정하고 이전 점검과 비교해 신규·지속·미관측 항목과 우선순위 변화를 표시합니다. 원본 서비스의 설정은 변경하지 않습니다.
 
-![가상 데이터로 만든 조치 목록](docs/report.png)
+![가상 데이터로 만든 조치 목록](docs/endpoint.png)
 
 ## 1분 데모
 
@@ -13,12 +13,31 @@
 ~~~sh
 git clone https://github.com/ohhyeongeun/posture-queue.git
 cd posture-queue
-python posture.py examples/aws-after.json --previous examples/aws-before.json --html report.html
+python posture.py examples/endpoint-after.json --previous examples/endpoint-before.json --html report.html
 ~~~
 
-[예시 HTML 다운로드](https://github.com/ohhyeongeun/posture-queue/releases/download/v0.2.0/report.html) · [이전 입력](examples/aws-before.json) · [현재 입력](examples/aws-after.json)
+[예시 HTML 다운로드](https://github.com/ohhyeongeun/posture-queue/releases/download/v0.3.0/endpoint-report.html) · [이전 입력](examples/endpoint-before.json) · [현재 입력](examples/endpoint-after.json)
 
-가상 시나리오에서 현재 항목은 4건입니다. 신규는 1건이지만, 먼저 검토할 항목은 P1에서 P0으로 올라간 **기존 경보**입니다. 이전에 보였던 2건은 원본 데이터와 대조할 수 있도록 미관측으로 표시합니다. 이 숫자는 운영 성과를 나타내지 않습니다.
+가상 시나리오의 Intune 3건과 Defender 2건 중 2쌍이 연결됩니다. 같은 Mac의 정책 미준수는 지속되고, 센서 데이터가 끊겨 새 항목이 하나 생겼습니다. 대응 기록이 없는 Windows 장치는 별도 확인 대상으로 표시됩니다.
+
+## 단말 자동 수집
+
+[Entra 앱 등록과 읽기 권한 설정](docs/endpoints.md)을 먼저 진행하세요. 실행 환경에서 `AZURE_CLIENT_ID`와 `AZURE_CLIENT_SECRET`을 공급하고 아래 예시 GUID를 조직의 테넌트 ID로 바꿉니다.
+
+~~~sh
+python -m pip install ".[endpoint]"
+posture-queue --endpoint both --tenant-id 11111111-1111-1111-1111-111111111111 --history private/fleet --every-minutes 60 --fail-on 1
+~~~
+
+| 옵션 | 동작 |
+| --- | --- |
+| `--endpoint intune` | 정책 준수, 암호화, 마지막 동기화 점검 |
+| `--endpoint defender` | 온보딩, 센서 상태, 마지막 전체 보고 점검 |
+| `--endpoint both` | 두 목록 조회 및 Entra 장치 ID 일대일 연결 |
+| `--history DIR` | 직전 성공 기록과 비교하고 실행별 HTML, JSON, 스냅샷 저장 |
+| `--every-minutes 60` | 첫 실행 후 프로세스가 살아 있는 동안 60분 간격으로 반복. 생략하면 1회 실행 |
+
+AWS와 함께 수집하려면 `python -m pip install ".[aws,endpoint]"`로 설치하고 [통합 실행 예시](docs/endpoints.md#aws와-한-번에-보고하기)를 사용하세요. `--devices` 파일 입력과 Microsoft 수집은 동시에 쓸 수 없습니다.
 
 ## AWS에서 수집하기
 
@@ -51,11 +70,11 @@ posture-queue --aws --profile audit-reader --account-id 123456789012 --region ap
 | 순위 | 기본 기준 |
 | --- | --- |
 | P0 | CRITICAL, 오프라인 점검표에서 명시된 관리자 MFA 미등록 |
-| P1 | HIGH, 심각도 라벨 누락(UNRATED), 그 외 MFA 미등록, EDR 미작동 |
-| P2 | MEDIUM, 오프라인 점검표의 SSO 미전환, 마지막 패치 후 30일 초과 |
+| P1 | HIGH, 심각도 라벨 누락(UNRATED), 그 외 MFA 미등록, Intune 미준수·암호화 미적용, Defender 센서 통신 장애·데이터 없음, 파일의 EDR 미작동 |
+| P2 | MEDIUM, 오프라인 점검표의 SSO 미전환, 파일의 패치 경과 30일 초과, 보고 지연·상태 미확인·장치 연결 검토 |
 | P3 | LOW, INFORMATIONAL |
 
-AWS 모드에서는 관리자 권한이나 SSO 상태를 추론하지 않습니다. 단말은 파일 입력만 지원합니다. 자동 조치와 실시간 감시는 수행하지 않습니다. v0.2.0은 합성 데이터와 AWS SDK 모의 응답으로 검증했습니다. 도입 전 테스트 계정에서 [검수 절차](docs/aws.md#검수-절차)를 진행하세요.
+AWS 모드에서는 관리자 권한이나 SSO 상태를 추론하지 않습니다. 단말의 마지막 보고 시각으로 패치 일자를 추정하지 않습니다. 자동 조치는 수행하지 않습니다. v0.3.0은 합성 데이터와 모의 API 응답으로 검증했습니다. 도입 전 테스트 계정에서 [검수 절차](docs/aws.md#검수-절차)를 진행하세요.
 
 ## 오프라인 호환성
 
@@ -73,10 +92,10 @@ python posture.py examples/after.json --previous examples/before.json --html loc
 ## 개발과 검증
 
 ~~~sh
-python -m pip install ".[aws]"
+python -m pip install ".[aws,endpoint]"
 python -m unittest -v
 ~~~
 
-테스트는 더미 자격 증명과 botocore Stubber, HTTP 전송 모의를 사용합니다. 실제 AWS 계정이 필요 없습니다. GitHub Actions는 Windows와 Ubuntu에서 오프라인 실행과 설치된 CLI를 확인합니다. 오프라인 기능만 테스트하려면 `python -m unittest test_posture`를 실행하세요.
+테스트는 더미 자격 증명과 botocore Stubber, HTTP 전송 모의를 사용합니다. 실제 AWS 계정이나 Microsoft 테넌트가 필요 없습니다. GitHub Actions는 Windows와 Ubuntu에서 오프라인 실행과 설치된 CLI를 확인합니다. 오프라인 기능만 테스트하려면 `python -m unittest test_posture`를 실행하세요.
 
 실제 보고서와 로그는 공개 이슈에 올리지 마세요. 재현에는 식별자와 리소스 이름을 모두 바꾼 가상 데이터를 사용하세요. [MIT License](LICENSE)

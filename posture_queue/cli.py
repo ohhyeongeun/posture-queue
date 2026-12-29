@@ -1,9 +1,13 @@
-"""Command-line interface. AWS dependencies are loaded only for live collection."""
+"""Command-line interface. Cloud dependencies are loaded only for live collection."""
 
 import argparse
 import json
 import os
+import sys
 import tempfile
+import time
+from copy import copy
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .core import compare, flag, label
@@ -61,11 +65,40 @@ def paths_check(args):
         used.append(path)
 
 
+def configure_history(args):
+    directory = args.history
+    if args.previous or args.html or args.json_out or args.save_snapshot:
+        raise ValueError("--history manages --previous, --save-snapshot, --json-out and --html")
+    directory.mkdir(exist_ok=True, parents=True, mode=0o700)
+    # A snapshot is the commit marker. Failed attempts cannot become baselines.
+    last = max(directory.glob("*.snapshot.json"), default=None, key=lambda path: path.name)
+    run = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    if last and last.name >= run + ".snapshot.json":
+        raise ValueError("history timestamp collision or clock rollback")
+    args.previous = last
+    args.save_snapshot = directory / (run + ".snapshot.json")
+    args.json_out = directory / (run + ".queue.json")
+    args.html = directory / (run + ".html")
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Triage a local snapshot or collect from AWS.")
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("snapshot", nargs="?", type=Path, help="local JSON input")
-    mode.add_argument("--aws", action="store_true", help="read authenticated AWS data")
+    parser = argparse.ArgumentParser(
+        description="Analyze a snapshot or collect AWS, Intune and Defender inventories."
+    )
+    parser.add_argument("snapshot", nargs="?", type=Path, help="local JSON input")
+    parser.add_argument("--aws", action="store_true", help="read authenticated AWS data")
+    parser.add_argument(
+        "--endpoint", choices=("intune", "defender", "both"), help="Microsoft inventory sources"
+    )
+    parser.add_argument("--tenant-id", help="Microsoft Entra tenant GUID")
+    parser.add_argument(
+        "--history", type=Path, help="save timestamped reports and compare to last successful run"
+    )
+    parser.add_argument(
+        "--every-minutes",
+        type=int,
+        help="repeat until stopped; requires --history (5–10080 minutes)",
+    )
     aws = parser.add_argument_group("AWS collection")
     aws.add_argument("--account-id", help="required expected 12-digit account ID")
     aws.add_argument("--region", action="append", help="repeat for multiple Security Hub regions")
@@ -74,7 +107,9 @@ def main(argv=None):
         "--service", choices=("securityhub", "iam", "both"), help="default: securityhub"
     )
     aws.add_argument("--devices", type=Path, help="optional endpoint inventory JSON")
-    aws.add_argument("--save-snapshot", type=Path, help="normalized baseline for later comparison")
+    parser.add_argument(
+        "--save-snapshot", type=Path, help="normalized baseline for later comparison"
+    )
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--html", type=Path)
     parser.add_argument("--json-out", type=Path, help="write JSON to a file instead of stdout")
@@ -82,6 +117,15 @@ def main(argv=None):
         "--fail-on", type=int, choices=range(4), help="exit 1 for this priority or higher"
     )
     args = parser.parse_args(argv)
+    live = args.aws or args.endpoint
+    if bool(args.snapshot) == bool(live):
+        parser.error("provide a snapshot OR --aws and/or --endpoint")
+    if args.snapshot and (args.history or args.save_snapshot):
+        parser.error("history and snapshot export require live collection")
+    if bool(args.endpoint) != bool(args.tenant_id):
+        parser.error("--endpoint and --tenant-id must be specified together")
+    if args.endpoint and args.devices:
+        parser.error("choose --endpoint or --devices")
     if args.aws and not (args.account_id and args.region):
         parser.error("--aws requires --account-id and --region")
     if not args.aws and any(
@@ -92,11 +136,40 @@ def main(argv=None):
             args.profile,
             args.service,
             args.devices,
-            args.save_snapshot,
         )
     ):
         parser.error("AWS collection options require --aws")
+    if args.every_minutes is not None:
+        if not args.history or not 5 <= args.every_minutes <= 10080:
+            parser.error("--every-minutes requires --history and 5 to 10080 minutes")
+        if args.previous or args.html or args.json_out or args.save_snapshot:
+            parser.error("use only --history for scheduled output")
+        return repeat(args, parser)
+    return run_once(args, parser)
+
+
+def repeat(args, parser):
+    """Single foreground worker. Never start a second run while collection is in progress."""
     try:
+        while True:
+            try:
+                code = run_once(copy(args), parser)
+            except SystemExit as exc:
+                if exc.code != 2:
+                    raise
+                code = 2
+            stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            status = ("ok", "threshold", "error")[code]
+            print(f"{stamp} posture-queue {status} ({code})", file=sys.stderr, flush=True)
+            time.sleep(args.every_minutes * 60)
+    except KeyboardInterrupt:
+        return 130
+
+
+def run_once(args, parser):
+    try:
+        if args.history:
+            configure_history(args)
         paths_check(args)
         previous = read(args.previous) if args.previous else None
         if args.aws:
@@ -111,8 +184,16 @@ def main(argv=None):
                 service=args.service or "securityhub",
                 devices=inventory(args.devices) if args.devices else None,
             )
+        elif args.endpoint:
+            data = {"iam": [], "devices": [], "Findings": []}
         else:
             data = read(args.snapshot)
+        if args.endpoint:
+            try:
+                from .microsoft import collect as collect_endpoint
+            except ImportError:
+                parser.error('install the endpoint extra with python -m pip install ".[endpoint]"')
+            data["endpoint"] = collect_endpoint(args.tenant_id, args.endpoint)
         report = compare(data, previous)
         if args.html:
             atomic_write(args.html, render(report))

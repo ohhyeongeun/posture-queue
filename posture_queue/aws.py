@@ -14,7 +14,7 @@ CONFIG = Config(
     connect_timeout=5,
     read_timeout=30,
     ignore_configured_endpoint_urls=True,
-    user_agent_extra="posture-queue/0.2",
+    user_agent_extra="posture-queue/0.3",
 )
 
 

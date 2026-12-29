@@ -3,6 +3,8 @@
 import re
 from datetime import datetime
 
+from . import endpoint
+
 RANK = {"CRITICAL": 0, "HIGH": 1, "UNRATED": 1, "MEDIUM": 2, "LOW": 3, "INFORMATIONAL": 3}
 
 
@@ -57,7 +59,7 @@ def coverage(data):
     return scope, stamp
 
 
-def inspect_snapshot(data):
+def _inspect(data):
     scope, _ = coverage(data)
     issues = {}
     seen = set()
@@ -131,21 +133,33 @@ def inspect_snapshot(data):
                     raise ValueError("invalid patch_age_days")
                 if days > 30:
                     add("DEVICE", asset, "PATCH", 2, "IT", f"패치 후 {days}일 경과 · 업데이트 검토")
-    return issues
+    stats = endpoint.assess(data["endpoint"], add) if "endpoint" in data else None
+    return issues, stats
+
+
+def inspect_snapshot(data):
+    endpoint.validate(data)
+    return _inspect(data)[0]
 
 
 def compare(data, previous=None):
     scope, stamp = coverage(data)
+    device_scope, device_time = endpoint.validate(data)
     if previous is not None:
         old_scope, old_stamp = coverage(previous)
+        baseline_scope, baseline_time = endpoint.validate(previous)
+        if baseline_scope != device_scope:
+            raise ValueError("endpoint scope mismatch. Check tenant, app and data sources")
+        if device_time and baseline_time > device_time:
+            raise ValueError("endpoint baseline is newer than current data")
         if scope != old_scope:
             raise ValueError(
                 "snapshot scope mismatch. Use the same account, regions, services and inventory"
             )
         if stamp and old_stamp > stamp:
             raise ValueError("baseline is newer than current data")
-    now = inspect_snapshot(data)
-    old = inspect_snapshot(previous) if previous is not None else {}
+    now, stats = _inspect(data)
+    old = _inspect(previous)[0] if previous is not None else {}
     for key, item in now.items():
         item["status"] = "기준" if previous is None else "지속" if key in old else "신규"
         if key in old and item["priority"] != old[key]["priority"]:
@@ -178,4 +192,15 @@ def compare(data, previous=None):
         report["aws"] = data["aws"]
         if previous is not None:
             report["previous_at"] = previous["aws"]["collected_at"]
+    if device_scope:
+        if not scope:
+            counts["iam"] = counts["Findings"] = None
+        counts["devices"] = stats["groups"]
+        report["endpoint"] = {
+            "scope": device_scope,
+            "collected_at": data["endpoint"]["collected_at"],
+            "counts": stats,
+        }
+        if previous is not None:
+            report["endpoint"]["previous_at"] = previous["endpoint"]["collected_at"]
     return report
