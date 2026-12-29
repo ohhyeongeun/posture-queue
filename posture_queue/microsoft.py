@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from . import patches
 from .endpoint import guid, normalize
 
 GRAPH = "https://graph.microsoft.com/v1.0/deviceManagement/managedDevices"
@@ -22,13 +23,17 @@ PAGE_SIZE = 1000
 ATTEMPTS = 4
 
 
-def request(client, stage, url, *, form=None, token=None):
+def request(client, stage, url, *, form=None, token=None, query=None):
     """Keep response bodies, page tokens and request headers out of errors."""
     for attempt in range(ATTEMPTS):
         delay = 2**attempt
         try:
             if form is not None:
                 response = client.post(url, data=form)
+            elif query is not None:
+                response = client.post(
+                    url, json=query, headers={"Authorization": f"Bearer {token}"}
+                )
             else:
                 response = client.get(url, headers={"Authorization": f"Bearer {token}"})
         except httpx.InvalidURL:
@@ -108,8 +113,34 @@ def inventory(client, source, token):
     return records
 
 
-def collect(tenant, source):
+def mac_attribute(client, token, attribute):
+    base = f"{patches.MAC_BASE}/{attribute}/deviceRunStates"
+    url = (
+        base
+        + "?$select=id,runState,resultMessage,lastStateUpdateDateTime&$expand=managedDevice($select=id)"
+    )
+    seen = set()
+    while url:
+        if url in seen or len(seen) >= 10000:
+            raise ValueError("Intune patch attribute: pagination cycle or page limit")
+        seen.add(url)
+        page = request(client, "Intune patch attribute", url, token=token)
+        rows = page.get("value")
+        if not isinstance(rows, list):
+            raise TypeError("Intune patch attribute: missing value array")
+        yield from rows
+        url = next_page(page["@odata.nextLink"], base) if "@odata.nextLink" in page else None
+
+
+def collect(tenant, source, *, windows_workspace=None, macos_attribute=None):
     tenant = guid(tenant)
+    patch_sources = {}
+    if windows_workspace is not None:
+        patch_sources["windows"] = guid(windows_workspace)
+    if macos_attribute is not None:
+        if source == "defender":
+            raise ValueError("macOS patch attribute requires Intune")
+        patch_sources["macos"] = guid(macos_attribute)
     app = os.environ.get("AZURE_CLIENT_ID")
     secret = os.environ.get("AZURE_CLIENT_SECRET")
     if not app or not secret:
@@ -124,12 +155,16 @@ def collect(tenant, source):
         follow_redirects=False,
         headers={"Accept": "application/json"},
     ) as client:
-        for name in sources:
+        if patch_sources:
+            result["scope"]["patch_sources"] = patch_sources
+            result["patches"] = {}
+
+        def access_token(name, scope):
             form = {
                 "grant_type": "client_credentials",
                 "client_id": app,
                 "client_secret": secret,
-                "scope": SCOPES[name],
+                "scope": scope,
             }
             token = request(client, f"{name} OAuth", auth, form=form).get("access_token")
             if (
@@ -139,6 +174,27 @@ def collect(tenant, source):
                 or not token.strip()
             ):
                 raise ValueError(f"{name}: missing or malformed access token")
+            return token
+
+        for name in sources:
+            token = access_token(name, SCOPES[name])
             result[name] = inventory(client, name, token)
+            if name == "intune" and "macos" in patch_sources:
+                rows = mac_attribute(client, token, patch_sources["macos"])
+                allowed = {row["id"] for row in result[name] if patches.platform(row) == "macos"}
+                result["patches"]["macos"] = patches.mac_records(rows, allowed)
+        if "windows" in patch_sources:
+            url = f"{patches.LOGS}/v1/workspaces/{patch_sources['windows']}/query"
+            token = access_token("Log Analytics", patches.LOGS + "/.default")
+            payload = request(
+                client, "Log Analytics", url, token=token, query=patches.windows_query(tenant)
+            )
+            allowed = {
+                r["entra"]
+                for provider in sources
+                for r in result[provider]
+                if patches.platform(r) == "windows" and r["entra"]
+            }
+            result["patches"]["windows"] = patches.windows_records(payload, allowed)
     result["collected_at"] = datetime.now(timezone.utc).isoformat(timespec="microseconds")
     return result

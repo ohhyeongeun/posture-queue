@@ -90,6 +90,10 @@ def main(argv=None):
     parser.add_argument(
         "--endpoint", choices=("intune", "defender", "both"), help="Microsoft inventory sources"
     )
+    parser.add_argument(
+        "--windows-workspace-id", help="Windows Update for Business Log Analytics workspace GUID"
+    )
+    parser.add_argument("--macos-attribute-id", help="Intune macOS patch custom attribute GUID")
     parser.add_argument("--tenant-id", help="Microsoft Entra tenant GUID")
     parser.add_argument(
         "--history", type=Path, help="save timestamped reports and compare to last successful run"
@@ -124,6 +128,10 @@ def main(argv=None):
         parser.error("history and snapshot export require live collection")
     if bool(args.endpoint) != bool(args.tenant_id):
         parser.error("--endpoint and --tenant-id must be specified together")
+    if args.windows_workspace_id is not None and not args.endpoint:
+        parser.error("--windows-workspace-id requires --endpoint")
+    if args.macos_attribute_id is not None and args.endpoint not in ("intune", "both"):
+        parser.error("--macos-attribute-id requires --endpoint intune or both")
     if args.endpoint and args.devices:
         parser.error("choose --endpoint or --devices")
     if args.aws and not (args.account_id and args.region):
@@ -193,7 +201,12 @@ def run_once(args, parser):
                 from .microsoft import collect as collect_endpoint
             except ImportError:
                 parser.error('install the endpoint extra with python -m pip install ".[endpoint]"')
-            data["endpoint"] = collect_endpoint(args.tenant_id, args.endpoint)
+            data["endpoint"] = collect_endpoint(
+                args.tenant_id,
+                args.endpoint,
+                windows_workspace=args.windows_workspace_id,
+                macos_attribute=args.macos_attribute_id,
+            )
         report = compare(data, previous)
         if args.html:
             atomic_write(args.html, render(report))

@@ -31,3 +31,12 @@ jobs:
         run: posture-queue aws-after.json --previous aws-before.json --html check.html --json-out check.json
       - name: Replay Intune and Defender snapshots without cloud dependencies
         run: python -S posture.py examples/endpoint-after.json --previous examples/endpoint-before.json --html endpoint.html
+  macos-attribute:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check receipt parsing on synthetic macOS plists
+        run: /bin/bash scripts/test-macos.sh

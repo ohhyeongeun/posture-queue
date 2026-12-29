@@ -1,6 +1,6 @@
 # Posture Queue
 
-[![tests](https://github.com/ohhyeongeun/posture-queue/actions/workflows/tests.yml/badge.svg)](https://github.com/ohhyeongeun/posture-queue/actions/workflows/tests.yml) · MIT · Python 3.10+ · [Intune·Defender 운영 가이드](docs/endpoints.md) · [AWS 운영 가이드](docs/aws.md)
+[![tests](https://github.com/ohhyeongeun/posture-queue/actions/workflows/tests.yml/badge.svg)](https://github.com/ohhyeongeun/posture-queue/actions/workflows/tests.yml) · MIT · Python 3.10+ · [패치 설치일 설정](docs/patches.md) · [Intune·Defender 운영 가이드](docs/endpoints.md) · [AWS 운영 가이드](docs/aws.md)
 
 **Microsoft Intune과 Defender for Endpoint에서 단말 상태를 자동 수집하고 AWS Security Hub CSPM 경보, IAM 콘솔 MFA와 함께 검토합니다.** 조치 순서를 정하고 이전 점검과 비교해 신규·지속·미관측 항목과 우선순위 변화를 표시합니다. 원본 서비스의 설정은 변경하지 않습니다.
 
@@ -39,6 +39,20 @@ posture-queue --endpoint both --tenant-id 11111111-1111-1111-1111-111111111111 -
 
 AWS와 함께 수집하려면 `python -m pip install ".[aws,endpoint]"`로 설치하고 [통합 실행 예시](docs/endpoints.md#aws와-한-번에-보고하기)를 사용하세요. `--devices` 파일 입력과 Microsoft 수집은 동시에 쓸 수 없습니다.
 
+## OS 패치 경과일 자동 수집
+
+현재 수집 옵션에 Windows는 `--windows-workspace-id`, Mac은 `--macos-attribute-id`를 추가하세요. 두 옵션은 독립적으로 사용합니다. [권한과 데이터 원본 준비](docs/patches.md)가 필요하며, 처음 활성화할 때는 새 이력 폴더를 지정하세요.
+
+- Windows Update for Business의 품질 업데이트 설치 시각을 Azure Monitor Logs에서 읽습니다. Entra 장치 ID로 Intune 또는 Defender 장치에 연결합니다.
+- macOS는 관리자가 Intune에 등록한 [사용자 지정 특성](scripts/macos-last-update.sh)의 결과를 Microsoft Graph 베타 API로 읽습니다.
+- 경과일은 수집 시각 기준으로 계산합니다. 30일을 초과하면 PATCH, 기록이 없거나 신뢰하기 어려우면 PATCH_DATA로 분리합니다. 최신 패치 준수 여부는 별도로 확인하세요.
+
+~~~sh
+python posture.py examples/patches.json --html patch-report.html
+~~~
+
+[가상 데이터로 만든 패치 보고서](https://github.com/ohhyeongeun/posture-queue/releases/download/v0.4.0/patch-report.html)
+
 ## AWS에서 수집하기
 
 가상환경에서 설치하세요. 아래 명령의 계정 ID와 프로필명은 예시입니다. 사전에 [권한 정책과 인증 절차](docs/aws.md)를 확인하세요.
@@ -71,10 +85,10 @@ posture-queue --aws --profile audit-reader --account-id 123456789012 --region ap
 | --- | --- |
 | P0 | CRITICAL, 오프라인 점검표에서 명시된 관리자 MFA 미등록 |
 | P1 | HIGH, 심각도 라벨 누락(UNRATED), 그 외 MFA 미등록, Intune 미준수·암호화 미적용, Defender 센서 통신 장애·데이터 없음, 파일의 EDR 미작동 |
-| P2 | MEDIUM, 오프라인 점검표의 SSO 미전환, 파일의 패치 경과 30일 초과, 보고 지연·상태 미확인·장치 연결 검토 |
+| P2 | MEDIUM, 오프라인 점검표의 SSO 미전환, OS 패치 설치 후 30일 초과 또는 설치 기록 확인 필요, 보고 지연·상태 미확인·장치 연결 검토 |
 | P3 | LOW, INFORMATIONAL |
 
-AWS 모드에서는 관리자 권한이나 SSO 상태를 추론하지 않습니다. 단말의 마지막 보고 시각으로 패치 일자를 추정하지 않습니다. 자동 조치는 수행하지 않습니다. v0.3.0은 합성 데이터와 모의 API 응답으로 검증했습니다. 도입 전 테스트 계정에서 [검수 절차](docs/aws.md#검수-절차)를 진행하세요.
+AWS 모드에서는 관리자 권한이나 SSO 상태를 추론하지 않습니다. 단말의 마지막 보고 시각으로 패치 일자를 추정하지 않습니다. 자동 조치는 수행하지 않습니다. v0.4.0은 합성 데이터와 모의 API 응답으로 검증했습니다. 도입 전 테스트 계정에서 [검수 절차](docs/aws.md#검수-절차)를 진행하세요.
 
 ## 오프라인 호환성
 

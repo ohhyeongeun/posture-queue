@@ -148,6 +148,8 @@ def rules(provider, row, now, matched, combined):
 
 
 def assess(ep, add):
+    from . import patches
+
     first, second = ep.get("intune", []), ep.get("defender", [])
     a, b = (Counter(r["entra"] for r in rows if r["entra"]) for rows in (first, second))
     shared = {key for key in a.keys() & b.keys() if a[key] == b[key] == 1}
@@ -173,6 +175,7 @@ def assess(ep, add):
                     last_seen=row["seen"],
                 )
     return {
+        "patches": patches.assess(ep, add, shared),
         "intune": len(first) if "intune" in ep else None,
         "defender": len(second) if "defender" in ep else None,
         "matched": len(shared) if first and second else None,

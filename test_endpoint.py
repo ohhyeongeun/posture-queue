@@ -1,12 +1,13 @@
 """End-to-end collector tests with HTTPX's in-memory transport. No live tenant."""
 
 import io
+import json
 import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs
@@ -77,6 +78,17 @@ def token(value="dummy-token"):
     return httpx.Response(200, json={"access_token": value})
 
 
+WORKSPACE = "33333333-3333-3333-3333-333333333333"
+ATTRIBUTE = "44444444-4444-4444-4444-444444444444"
+
+
+def logs(rows, **extra):
+    columns = [{"name": n} for n in ("KB", "DeviceKey", "ObservedAt", "InstalledAt")]
+    return httpx.Response(
+        200, json={"tables": [{"name": "PrimaryResult", "columns": columns, "rows": rows}], **extra}
+    )
+
+
 class Transport(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -120,6 +132,117 @@ class Transport(unittest.TestCase):
             main(args)
         self.assertEqual(err.exception.code, 2)
         return output.getvalue()
+
+    def test_combined_live_patch_requests(self):
+        link = f"https://graph.microsoft.com/beta/deviceManagement/deviceCustomAttributeShellScripts/{ATTRIBUTE}/deviceRunStates?$skiptoken=opaque"
+        seen = datetime.now(timezone.utc)
+        installed = seen - timedelta(days=31, minutes=5)
+        apple = (seen - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        win = intune(id="i2", deviceName="PC", operatingSystem="Windows", lastSyncDateTime=self.now)
+        mac = intune(azureADDeviceId=None, lastSyncDateTime=self.now)
+        state = {
+            "managedDevice": {"id": "i1"},
+            "runState": "success",
+            "lastStateUpdateDateTime": self.now,
+            "resultMessage": "PQPATCH1|" + apple,
+            "errorDescription": "private-output",
+        }
+        self.replies = [
+            token("graph"),
+            ok([win, mac]),
+            ok([], **{"@odata.nextLink": link}),
+            ok([state]),
+            token("mde"),
+            ok([defender(osPlatform="Windows11", lastSeen=self.now)]),
+            token("log-only"),
+            logs(
+                [
+                    ["5071234", DEVICE, seen.isoformat(), installed.isoformat()],
+                    ["ignore", APP, self.now, "not-for-persistence"],
+                ]
+            ),
+        ]
+        args = [
+            *self.history,
+            "--windows-workspace-id",
+            WORKSPACE,
+            "--macos-attribute-id",
+            ATTRIBUTE,
+            "--fail-on",
+            "2",
+        ]
+        self.assertEqual(main(args), 1)
+        self.assertEqual(self.requests[2].url.params["$expand"], "managedDevice($select=id)")
+        self.assertEqual(str(self.requests[3].url), link)
+        self.assertEqual(self.requests[3].headers["Authorization"], "Bearer graph")
+        auth, query = self.requests[-2:]
+        self.assertEqual(
+            parse_qs(auth.content.decode())["scope"],
+            ["https://api.loganalytics.azure.com/.default"],
+        )
+        self.assertEqual(query.method, "POST")
+        self.assertEqual(
+            str(query.url), f"https://api.loganalytics.azure.com/v1/workspaces/{WORKSPACE}/query"
+        )
+        self.assertEqual(query.headers["authorization"], "Bearer log-only")
+        body = json.loads(query.content)
+        self.assertEqual(body["timespan"], "P90D")
+        for key in (TENANT, "arg_max(InstalledAt", "UpdateInstalledTime", "WindowsQualityUpdate"):
+            self.assertIn(key, body["query"])
+        stored = read(next(self.root.glob("*.snapshot.json")))
+        report = read(next(self.root.glob("*.queue.json")))
+        self.assertEqual(report, compare(stored))
+        self.assertEqual(
+            {p["device_id"]: p["patch_age_days"] for p in report["patches"]}, {"i1": 3, "i2": 31}
+        )
+        self.assertEqual(len(report["patches"]), 2)
+        self.assertCountEqual([r["rule"] for r in report["queue"]], ["PATCH", "MDE_LINK"])
+        self.assertIn("KB5071234", render(report))
+        self.assertNotIn("private-output", str(stored))
+        self.assertNotIn("not-for-persistence", str(stored))
+
+    def test_windows_query_failure_preserves_history(self):
+        device = intune(operatingSystem="Windows", lastSyncDateTime=self.now)
+        args = [*ARGS, "intune", "--history", str(self.root), "--windows-workspace-id", WORKSPACE]
+        rows = [["KB1234567", DEVICE, self.now, self.now]]
+        self.replies = [token(), ok([device]), token(), logs(rows)]
+        main(args)
+        originals = {p: p.read_bytes() for p in self.root.iterdir()}
+        for error in (
+            logs(rows, error={"code": "PartialError"}),
+            logs([]),
+            logs(rows + rows),
+            logs([["x"]]),
+            httpx.Response(403, text="private"),
+        ):
+            self.replies = [token(), ok([device]), token(), error]
+            self.failure(args)
+            self.assertEqual({p: p.read_bytes() for p in self.root.iterdir()}, originals)
+
+    def test_invalid_mac_attribute_values_not_persisted(self):
+        for state in ["success", "fail"]:
+            row = {
+                "managedDevice": {"id": "i1"},
+                "runState": state,
+                "resultMessage": "sensitive text",
+                "lastStateUpdateDateTime": self.now,
+            }
+            self.replies = [token(), ok([intune()]), ok([row])]
+            ep = collect(TENANT, "intune", macos_attribute=ATTRIBUTE)
+            self.assertNotIn("sensitive", str(ep))
+            self.assertIn(ep["patches"]["macos"]["i1"]["error"], ("invalid", "failed"))
+
+    def test_patch_options_fail_before_auth(self):
+        self.failure([*ARGS, "defender", "--macos-attribute-id", ATTRIBUTE])
+        self.failure([*self.history, "--windows-workspace-id", "bad"])
+        self.failure(["examples/after.json", "--windows-workspace-id", WORKSPACE])
+        self.assertEqual(self.requests, [])
+
+    def test_mac_paging_rejects_wrong_path(self):
+        self.replies = [token(), ok([intune()]), ok([], **{"@odata.nextLink": GRAPH + "?p=2"})]
+        self.assertIn(
+            "continuation", self.failure([*self.history, "--macos-attribute-id", ATTRIBUTE])
+        )
 
     def test_separate_scopes_headers_and_minimal_persistence(self):
         self.replies = self.both()

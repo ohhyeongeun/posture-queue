@@ -149,7 +149,9 @@ def compare(data, previous=None):
         old_scope, old_stamp = coverage(previous)
         baseline_scope, baseline_time = endpoint.validate(previous)
         if baseline_scope != device_scope:
-            raise ValueError("endpoint scope mismatch. Check tenant, app and data sources")
+            raise ValueError(
+                "endpoint scope mismatch. Check tenant, app, inventories and patch sources"
+            )
         if device_time and baseline_time > device_time:
             raise ValueError("endpoint baseline is newer than current data")
         if scope != old_scope:
@@ -196,6 +198,9 @@ def compare(data, previous=None):
         if not scope:
             counts["iam"] = counts["Findings"] = None
         counts["devices"] = stats["groups"]
+        patch_rows = stats.pop("patches")
+        if patch_rows is not None:
+            report["patches"] = patch_rows
         report["endpoint"] = {
             "scope": device_scope,
             "collected_at": data["endpoint"]["collected_at"],

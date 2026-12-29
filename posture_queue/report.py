@@ -3,6 +3,8 @@
 from html import escape
 from string import Template
 
+from .patches import STATUS
+
 
 def table(rows, current=False):
     body = []
@@ -44,6 +46,32 @@ def table(rows, current=False):
         f"<section><table{table_id}><thead><tr><th>순위</th><th>변화</th><th>영역</th>"
         "<th>대상 및 근거</th><th>담당</th><th>검토 절차</th></tr></thead>"
         "<tbody>" + "".join(body) + "</tbody></table></section>"
+    )
+
+
+def patch_table(items):
+    if not items:
+        return "<h2>OS 패치 설치 기록</h2><p>선택한 수집 경로에 해당하는 단말이 없습니다.</p>"
+    rows = []
+    overdue = sum(r["status"] == "overdue" for r in items)
+    unknown = sum(r["status"] not in ("within", "overdue") for r in items)
+    for item in items:
+        source = "Windows Update" if item["source"] == "WUFB" else "Intune macOS"
+        date = escape((item["installed_at"] or "—").replace("+00:00", " UTC").replace("T", " ", 1))
+        days = item["patch_age_days"]
+        age = f"{days}일" if days is not None else "—"
+        rows.append(
+            f"<tr><td><strong>{escape(item['asset'])}</strong><small>{escape(item['device_id'])}</small></td>"
+            f"<td>{source}<small>{escape(item['kb'] or '')}</small></td>"
+            f"<td>{date}</td><td>{age}</td><td>{STATUS[item['status']]}</td></tr>"
+        )
+    return (
+        "<h2>OS 패치 설치 기록</h2>"
+        f"<p>대상 {len(items)}대　30일 초과 {overdue}대　확인 필요 {unknown}대</p>"
+        '<section><table style="table-layout:fixed"><thead><tr><th>단말</th><th>수집 경로</th><th>마지막 설치 시각</th>'
+        "<th>경과일</th><th>판정</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table></section>"
     )
 
 
@@ -95,12 +123,19 @@ def render(report):
         if report["compared"]
         else "<p>비교할 이전 점검 기록이 없습니다.</p>"
     )
+    if "patches" in report:
+        inventory += (
+            "　패치 기록 "
+            + str(sum(r["status"] in ("within", "overdue") for r in report["patches"]))
+            + "/"
+            + str(len(report["patches"]))
+        )
     return PAGE.substitute(
         context=escape(context),
         inventory=inventory,
         cards=cards,
         queue=table(queue, True),
-        missing=missing,
+        missing=(patch_table(report["patches"]) if "patches" in report else "") + missing,
         size=len(queue),
     )
 

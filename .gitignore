@@ -22,3 +22,5 @@ reports/
 !examples/endpoint-before.json
 !examples/endpoint-after.json
 !examples/endpoint-report.html
+!examples/patches.json
+!examples/patch-report.html
